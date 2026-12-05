@@ -10,7 +10,7 @@ COPY . .
 # servir o ambiente local, o CI e a producao (a regra do ADR-0001 do budgetplus.web).
 RUN npm run build
 
-FROM nginx:1.30-alpine AS final
+FROM nginx:1.31-alpine AS final
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 # ADR-0001: o app vive em /conta/ (o base do vite.config.ts).
 COPY --from=build /app/dist /usr/share/nginx/html/conta
