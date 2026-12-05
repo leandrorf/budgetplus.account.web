@@ -1,0 +1,56 @@
+name: Release
+
+# Cada tag vX.Y.Z publica a imagem ghcr.io/<dono>/budgetplus.account.web:X.Y.Z. Sem tag "latest": o budgetplus.api fixa a
+# versao exata no compose (troca de versao por PR, como a do provedor de identidade).
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: publish image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # A versao que o app mostra vem do package.json. Tag e package.json diferentes reprovam, para a imagem
+      # X.Y.Z nunca mostrar outra versao na tela.
+      - name: Tag igual a versao do package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::A tag $GITHUB_REF_NAME nao bate com o package.json ($version). Suba a versao no package.json antes da tag."
+            exit 1
+          fi
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login no GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadados
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/budgetplus.account.web
+          tags: type=semver,pattern={{version}}
+          flavor: latest=false
+
+      - name: Build e push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

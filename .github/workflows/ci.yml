@@ -1,0 +1,105 @@
+name: CI
+
+# Typecheck, build e auditoria do app em todo push e PR. A imagem tambem e construida e sobe: os caminhos em /conta/, a
+# configuracao em tempo de execucao e os cabecalhos de seguranca sao conferidos no container.
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: web (typecheck, build & audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npx vite build
+
+      # So o que vai para o navegador: vulnerabilidade high/critical em dependencia de producao reprova.
+      - name: Audit (producao)
+        run: npm audit --omit=dev --audit-level=high
+
+      # As de build tambem: rodam na maquina de quem desenvolve e no CI.
+      - name: Audit (build)
+        run: npm audit --audit-level=high
+
+  container:
+    name: container (/conta/ e cabecalhos)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Imagem (sem publicar)
+        run: docker build -t budgetplus.account.web:ci .
+
+      # ADR-0001 e ADR-0002: o app responde em /conta/ (rotas do cliente com o index.html, /conta sem barra
+      # redireciona, fora de /conta/ e 404), gera /conta/config.js com as variaveis e manda a CSP e os cabecalhos em
+      # todas as rotas. URL invalida impede a subida.
+      - name: Caminhos, configuracao e cabecalhos
+        run: |
+          docker run -d --name app-ci -p 8088:80 \
+            -e APP_IDENTITY_AUTHORITY=https://auth.example.test \
+            -e APP_API_BASE_URL=https://app.example.test/ \
+            -e APP_REDIRECT_URI=https://app.example.test/conta/callback \
+            budgetplus.account.web:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8088/conta/ && break; sleep 1; done
+
+          code() { curl -s -o /dev/null -w '%{http_code}' "http://localhost:8088$1"; }
+          check() { [ "$(code "$1")" = "$2" ] || { echo "::error::$1 respondeu $(code "$1"), esperado $2"; exit 1; }; }
+          check /conta/ 200
+          check /conta/perfil 200
+          check /conta/cartoes 200
+          check /conta/callback 200
+          check /conta/assets/nao-existe.js 404
+          check / 404
+          check /api/accounts 404
+          location=$(curl -sS -D - -o /dev/null http://localhost:8088/conta | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')
+          [ "$location" = "/conta/" ] || { echo "::error::/conta redirecionou para '$location'"; exit 1; }
+          curl -fsS http://localhost:8088/conta/perfil | grep -q 'src="/conta/assets/' \
+            || { echo "::error::index.html sem os arquivos em /conta/assets/"; exit 1; }
+          curl -fsS http://localhost:8088/conta/config.js | grep -q '"redirectUri": "https://app.example.test/conta/callback"' \
+            || { echo "::error::/conta/config.js sem a configuracao"; curl -sS http://localhost:8088/conta/config.js; exit 1; }
+
+          asset=$(docker exec app-ci sh -c 'ls /usr/share/nginx/html/conta/assets | head -1')
+          for path in /conta/ /conta/perfil /conta/config.js "/conta/assets/$asset" /conta/assets/nao-existe.js; do
+            headers=$(curl -sS -D - -o /dev/null "http://localhost:8088$path" | tr -d '\r')
+            echo "$headers" | grep -qi "^content-security-policy: .*connect-src 'self' https://auth.example.test https://app.example.test;" \
+              || { echo "::error::$path sem a CSP esperada"; echo "$headers"; exit 1; }
+            for expected in "x-content-type-options: nosniff" "x-frame-options: DENY" "referrer-policy: no-referrer" \
+                            "cross-origin-opener-policy: same-origin"; do
+              echo "$headers" | grep -qix "$expected" || { echo "::error::$path sem '$expected'"; echo "$headers"; exit 1; }
+            done
+          done
+          docker rm -f app-ci
+
+          set +e
+          timeout 30 docker run --name app-ci-bad -e APP_IDENTITY_AUTHORITY='javascript:alert(1)' budgetplus.account.web:ci
+          status=$?
+          set -e
+          docker rm -f app-ci-bad >/dev/null 2>&1 || true
+          if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
+            echo "::error::o container subiu com APP_IDENTITY_AUTHORITY invalida (saida $status)"
+            exit 1
+          fi

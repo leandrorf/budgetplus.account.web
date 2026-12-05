@@ -1,0 +1,6 @@
+# Saida de build do Vite (nao versionada)
+dist/
+
+# Dependencias do npm e configuracao local (nao versionadas)
+node_modules/
+.env
