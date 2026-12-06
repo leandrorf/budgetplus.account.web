@@ -5,3 +5,4 @@ export { Notice } from './Notice';
 export { Section } from './Section';
 export { RowForm } from './RowForm';
 export { TextAction, TableBox } from './Actions';
+export { BankSelect, bankLabel } from './BankSelect';

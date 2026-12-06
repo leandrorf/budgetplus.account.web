@@ -9,6 +9,19 @@ export interface Account {
   /** INV-13: saldo informado no fim do dia `openingBalanceOn` (`yyyy-MM-dd`); nulo = sem saldo. */
   openingBalance: number | null;
   openingBalanceOn: string | null;
+  /** ADR-0004 do budgetplus.account.api: código COMPE do banco; nulo = sem banco. */
+  bankCode: string | null;
+  /** Nome oficial do banco; nulo sem banco ou com um código que saiu do catálogo. */
+  bankName: string | null;
+}
+
+/** ADR-0004: um banco do catálogo do Banco Central (`GET /banks`). */
+export interface Bank {
+  /** Código COMPE, 3 dígitos. */
+  code: string;
+  ispb: string;
+  name: string;
+  shortName: string;
 }
 
 export interface CreditCard {

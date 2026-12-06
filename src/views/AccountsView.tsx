@@ -9,8 +9,8 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { accountsApi, profileApi } from '../api/accounts';
 import { ApiError } from '../api/client';
-import type { Account, UserProfile } from '../api/types';
-import { DateField, Field, Notice, RowForm, ScopeSelect, TableBox, TextAction } from '../ui';
+import type { Account, Bank, UserProfile } from '../api/types';
+import { BankSelect, bankLabel, DateField, Field, Notice, RowForm, ScopeSelect, TableBox, TextAction } from '../ui';
 import { todayIso } from '../appDate';
 
 export function AccountsView() {
@@ -23,7 +23,13 @@ export function AccountsView() {
   const [name, setName] = useState('');
   const [scope, setScope] = useState<'Personal' | 'Business'>('Personal');
   const [taxId, setTaxId] = useState('');
+  // ADR-0004 do budgetplus.account.api: catálogo de bancos do Banco Central e o banco da conta nova (opcional).
+  const [banks, setBanks] = useState<Bank[]>([]);
+  const [bankCode, setBankCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Uma conta por vez tem o banco em edição, na própria linha.
+  const [bankFor, setBankFor] = useState<string | null>(null);
+  const [bankEdit, setBankEdit] = useState('');
   // INV-13: uma conta por vez tem o saldo em edicao, na propria linha.
   const [balanceFor, setBalanceFor] = useState<string | null>(null);
   const [balanceAmount, setBalanceAmount] = useState('');
@@ -47,6 +53,8 @@ export function AccountsView() {
 
   useEffect(() => {
     void load();
+    // O catálogo não muda com as contas: carrega uma vez. Sem ele, a conta é criada sem banco, como antes.
+    accountsApi.banks().then(setBanks, () => setBanks([]));
   }, []);
 
   async function handleCreate() {
@@ -58,9 +66,11 @@ export function AccountsView() {
         scope,
         taxId: taxId.trim() ? taxId.trim() : undefined,
         currency: profile?.defaultCurrency,
+        bankCode: bankCode || undefined,
       });
       setName('');
       setTaxId('');
+      setBankCode('');
       await load();
     } catch (err) {
       setError(messageOf(err));
@@ -99,6 +109,35 @@ export function AccountsView() {
     }
   }
 
+  function startBank(a: Account) {
+    setBankFor(a.id);
+    setBankEdit(a.bankCode ?? '');
+    setError(null);
+  }
+
+  async function handleSaveBank() {
+    if (!bankFor || !bankEdit) return;
+    setError(null);
+    try {
+      await accountsApi.setBank(bankFor, bankEdit);
+      setBankFor(null);
+      await load();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
+
+  async function handleClearBank(id: string) {
+    setError(null);
+    try {
+      await accountsApi.clearBank(id);
+      setBankFor(null);
+      await load();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
+
   async function handleRemove(id: string) {
     try {
       await accountsApi.remove(id);
@@ -116,6 +155,7 @@ export function AccountsView() {
 
       <RowForm onSubmit={() => void handleCreate()} dataCy="account-form">
         <Field dataCy="account-name" label="Nome da conta" value={name} onChange={setName} required />
+        {banks.length > 0 && <BankSelect dataCy="account-bank" banks={banks} value={bankCode} onChange={setBankCode} />}
         <ScopeSelect dataCy="account-scope" value={scope} onChange={(v) => setScope(v as 'Personal' | 'Business')} />
         <Field
           dataCy="account-taxid"
@@ -140,11 +180,12 @@ export function AccountsView() {
         <Typography color="text.secondary">Nenhuma conta ainda.</Typography>
       ) : (
         <TableBox>
-          <Table data-cy="accounts-table" sx={{ minWidth: 640 }}>
+          <Table data-cy="accounts-table" sx={{ minWidth: 760 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Nome</TableCell>
                 <TableCell>Escopo</TableCell>
+                <TableCell>Banco</TableCell>
                 <TableCell>Documento</TableCell>
                 <TableCell>Moeda</TableCell>
                 <TableCell title="Saldo informado no fim de um dia: a partir dele o app soma o que entrou e saiu da conta">
@@ -158,6 +199,48 @@ export function AccountsView() {
                 <TableRow key={a.id} data-cy="account-row" sx={{ opacity: a.isActive ? 1 : 0.5 }}>
                   <TableCell>{a.name}</TableCell>
                   <TableCell>{a.scope === 'Business' ? 'PJ' : 'PF'}</TableCell>
+                  <TableCell data-cy="account-bank-cell">
+                    {bankFor === a.id ? (
+                      <Box
+                        component="form"
+                        data-cy="account-bank-form"
+                        onSubmit={(e: React.FormEvent) => {
+                          e.preventDefault();
+                          void handleSaveBank();
+                        }}
+                        sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}
+                      >
+                        <BankSelect
+                          dataCy="account-bank-edit-input"
+                          label="Banco"
+                          banks={banks}
+                          value={bankEdit}
+                          onChange={setBankEdit}
+                          sx={{ width: 280 }}
+                        />
+                        <Button data-cy="account-bank-save" variant="contained" type="submit" disabled={!bankEdit}>
+                          Salvar
+                        </Button>
+                        <Button variant="outlined" color="inherit" type="button" onClick={() => setBankFor(null)}>
+                          Cancelar
+                        </Button>
+                      </Box>
+                    ) : (
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+                        <AccountBank account={a} />
+                        {banks.length > 0 && (
+                          <TextAction data-cy="account-bank-edit" onClick={() => startBank(a)}>
+                            {a.bankCode === null ? 'informar' : 'alterar'}
+                          </TextAction>
+                        )}
+                        {a.bankCode !== null && (
+                          <TextAction danger data-cy="account-bank-clear" onClick={() => void handleClearBank(a.id)}>
+                            remover
+                          </TextAction>
+                        )}
+                      </Box>
+                    )}
+                  </TableCell>
                   <TableCell>{a.taxId ?? '—'}</TableCell>
                   <TableCell>{a.currency}</TableCell>
                   <TableCell data-cy="account-balance">
@@ -232,6 +315,23 @@ export function AccountsView() {
         </TableBox>
       )}
     </section>
+  );
+}
+
+/** ADR-0004: o banco da conta pelo código e nome; um código que saiu do catálogo aparece só com o código. */
+function AccountBank({ account }: { account: Account }) {
+  if (account.bankCode === null) {
+    return (
+      <Box component="span" sx={{ color: 'text.secondary' }}>
+        —
+      </Box>
+    );
+  }
+
+  return (
+    <span data-cy="account-bank-value" title={account.bankName ?? 'Banco fora do catálogo do Banco Central'}>
+      {account.bankName ? bankLabel({ code: account.bankCode, name: account.bankName }) : account.bankCode}
+    </span>
   );
 }
 

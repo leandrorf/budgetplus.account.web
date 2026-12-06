@@ -1,7 +1,7 @@
 # budgetplus.account.web
 
-Front do serviço de contas do BudgetPlus: **Perfil** (nome completo, CPF e moeda padrão), **Contas** (cadastro e
-saldo informado) e **Cartões** (cadastro, limite e ciclo da fatura). Vive em `/conta/` no mesmo domínio da SPA
+Front do serviço de contas do BudgetPlus: **Perfil** (nome completo, CPF e moeda padrão), **Contas** (cadastro,
+banco pelo catálogo do Banco Central e saldo informado) e **Cartões** (cadastro, limite e ciclo da fatura). Vive em `/conta/` no mesmo domínio da SPA
 principal ([budgetplus.web](https://github.com/leandrorf/budgetplus.web)), com o mesmo login, e fala só com a API de
 contas ([budgetplus.account.api](https://github.com/leandrorf/budgetplus.account.api)). Decisão:
 [ADR-0001](docs/adr/0001-microfront-em-conta.md).
