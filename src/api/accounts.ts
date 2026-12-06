@@ -1,11 +1,13 @@
 import { apiFetch } from './client';
-import type { Account, CreditCard, UserProfile } from './types';
+import type { Account, Bank, CreditCard, UserProfile } from './types';
 
 interface CreateAccountInput {
   name: string;
   scope: 'Personal' | 'Business';
   taxId?: string;
   currency?: string;
+  /** ADR-0004: código COMPE do banco (opcional). */
+  bankCode?: string;
 }
 
 interface CreateCreditCardInput {
@@ -32,6 +34,15 @@ export const accountsApi = {
 
   clearOpeningBalance: (id: string) =>
     apiFetch<Account>(`/api/accounts/${id}/opening-balance`, { method: 'DELETE' }),
+
+  /** ADR-0004: catálogo de bancos do Banco Central. */
+  banks: () => apiFetch<Bank[]>('/api/banks'),
+
+  /** ADR-0004: define ou troca o banco da conta (código COMPE). */
+  setBank: (id: string, bankCode: string) =>
+    apiFetch<Account>(`/api/accounts/${id}/bank`, { method: 'PUT', body: JSON.stringify({ bankCode }) }),
+
+  clearBank: (id: string) => apiFetch<Account>(`/api/accounts/${id}/bank`, { method: 'DELETE' }),
 
   listCards: (accountId?: string) =>
     apiFetch<CreditCard[]>(`/api/credit-cards${accountId ? `?accountId=${accountId}` : ''}`),
