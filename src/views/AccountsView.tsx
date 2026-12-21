@@ -10,7 +10,20 @@ import Typography from '@mui/material/Typography';
 import { accountsApi, profileApi } from '../api/accounts';
 import { ApiError } from '../api/client';
 import type { Account, Bank, UserProfile } from '../api/types';
-import { BankSelect, bankLabel, DateField, Field, Notice, RowForm, ScopeSelect, TableBox, TextAction } from '../ui';
+import {
+  BankSelect,
+  bankLabel,
+  DateField,
+  Field,
+  MoneyField,
+  Notice,
+  RowForm,
+  ScopeSelect,
+  TableBox,
+  TextAction,
+  formatMoney,
+  parseMoney,
+} from '../ui';
 import { todayIso } from '../appDate';
 
 export function AccountsView() {
@@ -81,7 +94,7 @@ export function AccountsView() {
 
   function startBalance(a: Account) {
     setBalanceFor(a.id);
-    setBalanceAmount(a.openingBalance === null ? '' : String(a.openingBalance));
+    setBalanceAmount(a.openingBalance === null ? '' : formatMoney(a.openingBalance));
     setBalanceDate(a.openingBalanceOn ?? today());
     setError(null);
   }
@@ -90,7 +103,7 @@ export function AccountsView() {
     if (!balanceFor) return;
     setError(null);
     try {
-      await accountsApi.setOpeningBalance(balanceFor, Number(balanceAmount), balanceDate);
+      await accountsApi.setOpeningBalance(balanceFor, parseMoney(balanceAmount), balanceDate);
       setBalanceFor(null);
       await load();
     } catch (err) {
@@ -254,15 +267,14 @@ export function AccountsView() {
                         }}
                         sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}
                       >
-                        <Field
+                        <MoneyField
                           dataCy="account-balance-amount"
                           label="Saldo"
-                          type="number"
                           value={balanceAmount}
                           onChange={setBalanceAmount}
                           required
-                          slotProps={{ htmlInput: { step: '0.01' } }}
-                          sx={{ width: 130 }}
+                          allowNegative
+                          sx={{ width: 150 }}
                         />
                         <DateField
                           dataCy="account-balance-date"
