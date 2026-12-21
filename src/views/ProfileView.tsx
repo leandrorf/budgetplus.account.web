@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography';
 import { profileApi } from '../api/accounts';
 import { ApiError } from '../api/client';
 import type { UserProfile } from '../api/types';
-import { Field, Notice, Section, SelectField } from '../ui';
+import { Field, Notice, Section, SelectField, TaxIdField, taxIdDigits } from '../ui';
 
 /** Moedas mais comuns; uma salva fora da lista (a API aceita qualquer código ISO 4217) aparece também. */
 const CURRENCIES = [
@@ -13,11 +13,6 @@ const CURRENCIES = [
   { value: 'USD', label: 'USD — Dólar americano' },
   { value: 'EUR', label: 'EUR — Euro' },
 ];
-
-/** `52998224725` → `529.982.247-25`; outro tamanho fica como está. */
-export function cpfLabel(digits: string): string {
-  return /^\d{11}$/.test(digits) ? digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : digits;
-}
 
 /**
  * PRF-1 (ADR-0002 do budgetplus.account.api): nome completo, CPF e moeda padrão da pessoa. E-mail, nome de exibição,
@@ -35,7 +30,7 @@ export function ProfileView() {
 
   function fill(p: UserProfile) {
     setFullName(p.fullName ?? '');
-    setCpf(p.cpf ? cpfLabel(p.cpf) : '');
+    setCpf(p.cpf ?? '');
     setCurrency(p.defaultCurrency);
   }
 
@@ -52,7 +47,7 @@ export function ProfileView() {
     setError(null);
     setSaved(false);
     try {
-      fill(await profileApi.save({ fullName, cpf, defaultCurrency: currency }));
+      fill(await profileApi.save({ fullName, cpf: taxIdDigits(cpf), defaultCurrency: currency }));
       setSaved(true);
     } catch (err) {
       setError(messageOf(err));
@@ -101,13 +96,13 @@ export function ProfileView() {
               onChange={setFullName}
               slotProps={{ htmlInput: { maxLength: 200, autoComplete: 'name' } }}
             />
-            <Field
+            <TaxIdField
               dataCy="profile-cpf"
               label="CPF"
-              helperText="Com ou sem pontuação. Preenche o CPF das contas PF novas."
+              kind="cpf"
+              helperText="Preenche o CPF das contas PF novas."
               value={cpf}
               onChange={setCpf}
-              slotProps={{ htmlInput: { maxLength: 14, inputMode: 'numeric' } }}
             />
             <SelectField
               dataCy="profile-currency"
