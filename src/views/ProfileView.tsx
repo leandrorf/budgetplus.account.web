@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography';
 import { profileApi } from '../api/accounts';
 import { ApiError } from '../api/client';
 import type { UserProfile } from '../api/types';
-import { Field, Notice, Section, SelectField, TaxIdField, taxIdDigits } from '../ui';
+import { Field, Notice, Section, SelectField, TaxIdField, taxIdValue } from '../ui';
 
 /** Moedas mais comuns; uma salva fora da lista (a API aceita qualquer código ISO 4217) aparece também. */
 const CURRENCIES = [
@@ -47,7 +47,7 @@ export function ProfileView() {
     setError(null);
     setSaved(false);
     try {
-      fill(await profileApi.save({ fullName, cpf: taxIdDigits(cpf), defaultCurrency: currency }));
+      fill(await profileApi.save({ fullName, cpf: taxIdValue(cpf), defaultCurrency: currency }));
       setSaved(true);
     } catch (err) {
       setError(messageOf(err));
