@@ -25,8 +25,8 @@ import {
   formatMoney,
   maskTaxId,
   parseMoney,
-  taxIdDigits,
   taxIdLabel,
+  taxIdValue,
 } from '../ui';
 import { todayIso } from '../appDate';
 
@@ -81,7 +81,7 @@ export function AccountsView() {
       await accountsApi.create({
         name,
         scope,
-        taxId: taxIdDigits(taxId) || undefined,
+        taxId: taxIdValue(taxId) || undefined,
         currency: profile?.defaultCurrency,
         bankCode: bankCode || undefined,
       });
@@ -179,7 +179,7 @@ export function AccountsView() {
           onChange={(v) => {
             const next = v as 'Personal' | 'Business';
             setScope(next);
-            // DT-1: a máscara segue o escopo; um CNPJ não cabe no CPF (fica com os 11 primeiros dígitos).
+            // DT-1: a máscara segue o escopo; um CNPJ não cabe no CPF (fica com os 11 primeiros números, sem as letras).
             setTaxId((current) => maskTaxId(current, next === 'Business' ? 'cnpj' : 'cpf'));
           }}
         />
@@ -190,7 +190,7 @@ export function AccountsView() {
           value={taxId}
           onChange={setTaxId}
         />
-        {scope === 'Personal' && profile?.cpf && taxIdDigits(taxId) !== profile.cpf && (
+        {scope === 'Personal' && profile?.cpf && taxIdValue(taxId) !== profile.cpf && (
           <TextAction data-cy="account-taxid-from-profile" onClick={() => setTaxId(profile.cpf!)}>
             usar o CPF do perfil
           </TextAction>
