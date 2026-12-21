@@ -12,7 +12,7 @@ import { ApiError } from '../api/client';
 import type { Account, CreditCard } from '../api/types';
 import { monthLabel, pendingChanges, todayIso } from '../cardCycle';
 import { CardEditRow } from './CardEditRow';
-import { Field, Notice, RowForm, SelectField, TableBox, TextAction } from '../ui';
+import { Field, MoneyField, Notice, RowForm, SelectField, TableBox, TextAction, parseMoney } from '../ui';
 
 /**
  * Cadastro dos cartoes: dados, limite e ciclo da fatura. So a API de contas (ADR-0001): o limite disponivel e as faturas,
@@ -66,7 +66,7 @@ export function CardsView() {
         label,
         brand: brand.trim() ? brand.trim() : undefined,
         lastFourDigits: lastFour,
-        creditLimit: Number(limit),
+        creditLimit: parseMoney(limit),
         closingDay: Number(closingDay),
         dueDay: Number(dueDay),
       });
@@ -113,7 +113,7 @@ export function CardsView() {
             required
             slotProps={{ htmlInput: { maxLength: 4, inputMode: 'numeric' } }}
           />
-          <Field dataCy="card-limit" label="Limite" type="number" value={limit} onChange={setLimit} required slotProps={{ htmlInput: { step: '0.01' } }} />
+          <MoneyField dataCy="card-limit" label="Limite" value={limit} onChange={setLimit} required />
           <Field dataCy="card-closing" label="Fecha" type="number" value={closingDay} onChange={setClosingDay} slotProps={{ htmlInput: { min: 1, max: 28 } }} />
           <Field dataCy="card-due" label="Vence" type="number" value={dueDay} onChange={setDueDay} slotProps={{ htmlInput: { min: 1, max: 28 } }} />
           <Button data-cy="card-submit" variant="contained" type="submit" disabled={submitting} sx={{ height: 40 }}>

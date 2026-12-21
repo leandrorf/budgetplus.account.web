@@ -4,7 +4,7 @@ import Button from '@mui/material/Button';
 import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { Field, MonthField, Notice, TextAction } from '../ui';
+import { Field, MoneyField, MonthField, Notice, TextAction, formatMoney, parseMoney } from '../ui';
 import { accountsApi } from '../api/accounts';
 import { ApiError } from '../api/client';
 import type { CreditCard } from '../api/types';
@@ -42,7 +42,7 @@ export function CardEditRow({ card, colSpan, onSaved, onClose }: Props) {
   const [label, setLabel] = useState(card.label);
   const [brand, setBrand] = useState(card.brand);
   const [lastFour, setLastFour] = useState(card.lastFourDigits);
-  const [limit, setLimit] = useState(String(card.creditLimit));
+  const [limit, setLimit] = useState(formatMoney(card.creditLimit));
   const [closingDay, setClosingDay] = useState(String(card.closingDay));
   const [dueDay, setDueDay] = useState(String(card.dueDay));
   const pending = pendingChanges(card.cycles, card.closingDay, card.dueDay, today);
@@ -85,7 +85,7 @@ export function CardEditRow({ card, colSpan, onSaved, onClose }: Props) {
   function handleData(e: React.FormEvent) {
     e.preventDefault();
     void run(
-      () => accountsApi.editCard(card.id, { label, brand, lastFourDigits: lastFour, creditLimit: Number(limit) }),
+      () => accountsApi.editCard(card.id, { label, brand, lastFourDigits: lastFour, creditLimit: parseMoney(limit) }),
       `Cartão ${label} atualizado.`,
     );
   }
@@ -115,16 +115,7 @@ export function CardEditRow({ card, colSpan, onSaved, onClose }: Props) {
             slotProps={{ htmlInput: { maxLength: 4, inputMode: 'numeric' } }}
             sx={{ width: 110 }}
           />
-          <Field
-            dataCy="card-edit-limit"
-            label="Limite"
-            type="number"
-            value={limit}
-            onChange={setLimit}
-            required
-            slotProps={{ htmlInput: { step: '0.01', min: '0' } }}
-            sx={{ width: 140 }}
-          />
+          <MoneyField dataCy="card-edit-limit" label="Limite" value={limit} onChange={setLimit} required sx={{ width: 140 }} />
           <Button data-cy="card-edit-save" variant="contained" type="submit" disabled={saving} sx={{ height: 40 }}>
             Salvar dados
           </Button>
