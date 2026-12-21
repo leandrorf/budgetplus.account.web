@@ -6,10 +6,13 @@ export {
   MonthField,
   SelectField,
   type FieldProps,
+  TaxIdField,
   type MoneyFieldProps,
   type SelectOption,
+  type TaxIdFieldProps,
 } from './Field';
 export { formatMoney, parseMoney } from './money';
+export { maskTaxId, taxIdDigits, taxIdLabel, type TaxIdKind } from './taxId';
 export { ScopeSelect } from './ScopeSelect';
 export { Notice } from './Notice';
 export { Section } from './Section';

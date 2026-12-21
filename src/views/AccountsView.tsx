@@ -20,9 +20,13 @@ import {
   RowForm,
   ScopeSelect,
   TableBox,
+  TaxIdField,
   TextAction,
   formatMoney,
+  maskTaxId,
   parseMoney,
+  taxIdDigits,
+  taxIdLabel,
 } from '../ui';
 import { todayIso } from '../appDate';
 
@@ -77,7 +81,7 @@ export function AccountsView() {
       await accountsApi.create({
         name,
         scope,
-        taxId: taxId.trim() ? taxId.trim() : undefined,
+        taxId: taxIdDigits(taxId) || undefined,
         currency: profile?.defaultCurrency,
         bankCode: bankCode || undefined,
       });
@@ -169,14 +173,24 @@ export function AccountsView() {
       <RowForm onSubmit={() => void handleCreate()} dataCy="account-form">
         <Field dataCy="account-name" label="Nome da conta" value={name} onChange={setName} required />
         {banks.length > 0 && <BankSelect dataCy="account-bank" banks={banks} value={bankCode} onChange={setBankCode} />}
-        <ScopeSelect dataCy="account-scope" value={scope} onChange={(v) => setScope(v as 'Personal' | 'Business')} />
-        <Field
+        <ScopeSelect
+          dataCy="account-scope"
+          value={scope}
+          onChange={(v) => {
+            const next = v as 'Personal' | 'Business';
+            setScope(next);
+            // DT-1: a máscara segue o escopo; um CNPJ não cabe no CPF (fica com os 11 primeiros dígitos).
+            setTaxId((current) => maskTaxId(current, next === 'Business' ? 'cnpj' : 'cpf'));
+          }}
+        />
+        <TaxIdField
           dataCy="account-taxid"
           label={scope === 'Business' ? 'CNPJ (opcional)' : 'CPF (opcional)'}
+          kind={scope === 'Business' ? 'cnpj' : 'cpf'}
           value={taxId}
           onChange={setTaxId}
         />
-        {scope === 'Personal' && profile?.cpf && taxId !== profile.cpf && (
+        {scope === 'Personal' && profile?.cpf && taxIdDigits(taxId) !== profile.cpf && (
           <TextAction data-cy="account-taxid-from-profile" onClick={() => setTaxId(profile.cpf!)}>
             usar o CPF do perfil
           </TextAction>
@@ -254,7 +268,7 @@ export function AccountsView() {
                       </Box>
                     )}
                   </TableCell>
-                  <TableCell>{a.taxId ?? '—'}</TableCell>
+                  <TableCell data-cy="account-taxid-label">{a.taxId ? taxIdLabel(a.taxId) : '—'}</TableCell>
                   <TableCell>{a.currency}</TableCell>
                   <TableCell data-cy="account-balance">
                     {balanceFor === a.id ? (
