@@ -44,6 +44,35 @@ jobs:
       - name: Audit (build)
         run: npm audit --audit-level=high
 
+  # DT-7 (ADR-0040 do budgetplus.api): os arquivos de build/web-copies.txt sao copia do budgetplus.web e precisam
+  # continuar iguais aos do main de la. A mudanca nasce no budgetplus.web; depois do merge, o PR aqui traz a copia
+  # (`node build/check-web-copies.mjs --fix`). Os dois repositorios lado a lado, como na maquina de quem desenvolve.
+  copies:
+    name: copias do budgetplus.web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          path: budgetplus.account.web
+
+      - name: Checkout do budgetplus.web (main)
+        uses: actions/checkout@v7
+        with:
+          repository: leandrorf/budgetplus.web
+          ref: main
+          path: budgetplus.web
+          sparse-checkout: src
+
+      - name: Setup Node 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Arquivos copiados iguais aos do budgetplus.web
+        working-directory: budgetplus.account.web
+        run: node build/check-web-copies.mjs
+
   container:
     name: container (/conta/ e cabecalhos)
     runs-on: ubuntu-latest

@@ -1,0 +1,25 @@
+# DT-7 (ADR-0040 do budgetplus.api): arquivos que sao copia do budgetplus.web e precisam continuar iguais aos de la,
+# byte a byte. A mudanca nasce no budgetplus.web; depois do merge, `node build/check-web-copies.mjs --fix` traz a copia
+# para ca. O job `copias do budgetplus.web` do CI confere contra o main de la. Um caminho por linha, a partir da raiz
+# dos dois repositorios; linha vazia e comentario (#) sao ignorados.
+
+# Componentes e mascaras (ADR-0001, decisao 4)
+src/ui/Actions.tsx
+src/ui/Field.tsx
+src/ui/Notice.tsx
+src/ui/RowForm.tsx
+src/ui/ScopeSelect.tsx
+src/ui/Section.tsx
+src/ui/ThemeToggle.tsx
+src/ui/money.ts
+src/ui/taxId.ts
+
+# Tema, modo de cor, versao e cliente da API
+src/theme.ts
+src/colorMode.tsx
+src/appVersion.ts
+src/api/client.ts
+
+# Login compartilhado: mesma chave e mesmo formato no sessionStorage (ADR-0001, decisao 2)
+src/auth/oauth.ts
+src/auth/pkce.ts

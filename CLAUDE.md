@@ -22,10 +22,13 @@ npm ci
 npm run typecheck
 npm run build            # typecheck + vite build (arquivos em dist/, servidos em /conta/)
 npm run dev              # http://localhost:5174/conta/, com o stack do budgetplus.api no ar
+node build/check-web-copies.mjs          # confere as cópias do budgetplus.web (o clone ao lado)
+node build/check-web-copies.mjs --fix    # traz de lá as que mudaram
 ```
 
 O CI (`ci.yml`) roda o typecheck, o build, o `npm audit --audit-level=high` e, no job `container`, sobe a imagem e
-confere os caminhos em `/conta/`, o `/conta/config.js` e os cabeçalhos de segurança.
+confere os caminhos em `/conta/`, o `/conta/config.js` e os cabeçalhos de segurança. O job `copias do budgetplus.web`
+confere as cópias contra o `main` de lá.
 
 ## Como funciona
 
@@ -37,8 +40,12 @@ confere os caminhos em `/conta/`, o `/conta/config.js` e os cabeçalhos de segur
 - **Configuração em tempo de execução:** `/conta/config.js`, gerado pelo `docker/40-runtime-config.sh` com as
   variáveis `APP_*`; `src/runtimeConfig.ts` lê.
 - **CSP e cabeçalhos** (ADR-0002): `docker/security-headers.conf` em cada `location`.
-- **Visual:** tema e componentes de `src/ui/` são uma cópia dos do `budgetplus.web` (ADR-0001, decisão 4). Ao
-  mudar um, considere o outro.
+- **Cópias do `budgetplus.web`** (ADR-0001, decisão 4; DT-7): os componentes e as máscaras de `src/ui/`, o tema, o
+  modo de cor, a versão, o cliente da API e o login são cópia dos de lá. A lista fica em `build/web-copies.txt`, e
+  cada arquivo tem de continuar igual, byte a byte, ao do `main` do `budgetplus.web`. Uma mudança neles nasce lá; depois
+  do merge, um PR aqui traz a cópia com `node build/check-web-copies.mjs --fix`. O job `copias do budgetplus.web`
+  reprova quando alguma cópia difere ou falta. O pacote comum fica para o terceiro front (ADR-0040 do
+  `budgetplus.api`).
 - **Testes de ponta a ponta:** as jornadas do Cypress ficam no `budgetplus.web` e passam pelos dois apps. Mantenha os
   `data-cy` das telas (ex.: `account-name`, `card-label`, `profile-cpf`).
 
